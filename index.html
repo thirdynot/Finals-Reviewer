@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exam Reviewer</title>
+  <script>
+    /* Apply saved theme before paint to avoid a flash */
+    try {
+      var t = localStorage.getItem("quiz-theme");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      if (localStorage.getItem("quiz-sidebar") === "closed") document.documentElement.classList.add("sidebar-closed-init");
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="shell">
+    <div class="scrim" id="scrim"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="Subjects">
+      <div class="sidebar-inner">
+        <div class="brand" id="brand" role="button" tabindex="0">Exam Reviewer</div>
+        <nav class="subject-nav" id="subjectNav" aria-label="Subjects"></nav>
+      </div>
+    </aside>
+
+    <!-- Content -->
+    <div class="content">
+      <header class="topbar">
+        <button class="icon-btn" id="sidebarBtn" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true">
+          <span class="ico-panel" data-icon="panel-left" data-size="20"></span>
+          <span class="ico-menu" data-icon="menu" data-size="20"></span>
+        </button>
+        <div class="crumbs" id="crumbs"></div>
+
+        <div class="settings-wrap" id="settingsWrap">
+          <button class="icon-btn" id="settingsBtn" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsPanel">
+            <span data-icon="settings" data-size="20"></span>
+          </button>
+          <div class="popover" id="settingsPanel" role="dialog" aria-label="Settings" aria-hidden="true">
+            <h2 class="pop-title">Settings</h2>
+            <label class="switch-row">
+              <span>Dark mode</span>
+              <input type="checkbox" id="themeToggle">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <label class="switch-row">
+              <span>Shuffle questions</span>
+              <input type="checkbox" id="shuffleToggle" checked>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <label class="switch-row">
+              <span>Instant feedback</span>
+              <input type="checkbox" id="instantToggle" checked>
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+        </div>
+      </header>
+
+      <main class="wrap">
+
+        <!-- Welcome -->
+        <section id="welcome" class="view">
+          <div class="welcome-head">
+            <h1>Exam Reviewer</h1>
+            <p class="muted">Choose a subject to start.</p>
+          </div>
+          <div class="subject-list" id="subjectList"></div>
+          <div class="last-quiz hidden" id="lastQuiz">
+            <span class="muted" id="lastText"></span>
+            <button class="btn ghost" id="lastBtn">Start again</button>
+          </div>
+        </section>
+
+        <!-- Home -->
+        <section id="home" class="view">
+          <div class="page-head">
+            <h1 id="subjectTitle"></h1>
+          </div>
+          <div class="exam-grid" id="examList"></div>
+        </section>
+
+        <!-- Quiz -->
+        <section id="quiz" class="view hidden">
+          <div class="quiz-layout">
+            <div class="card quiz-main">
+              <div class="q-head">
+                <span class="chip" id="examName"></span>
+                <span class="muted" id="counter"></span>
+              </div>
+              <div class="bar"><div id="barFill"></div></div>
+
+              <h2 class="question" id="questionText"></h2>
+              <div class="choices" id="choices"></div>
+              <div class="feedback hidden" id="feedback"></div>
+
+              <div class="actions">
+                <button class="btn ghost" id="prevBtn">
+                  <span data-icon="chevron-left" data-size="16"></span> Previous
+                </button>
+                <div class="actions-right">
+                  <button class="btn ghost" id="skipBtn">
+                    <span data-icon="skip-forward" data-size="16"></span> Skip
+                  </button>
+                  <button class="btn primary" id="nextBtn" disabled>
+                    <span id="nextLabel">Next</span>
+                    <span data-icon="chevron-right" data-size="16"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <aside class="card navigator" aria-label="Question map">
+              <div class="nav-head">
+                <h3><span data-icon="layout-grid" data-size="16"></span> Question map</h3>
+                <span class="muted" id="navStats"></span>
+              </div>
+              <div class="nav-grid" id="navGrid"></div>
+              <div class="legend">
+                <span><i class="dot current"></i>Current</span>
+                <span><i class="dot done"></i>Answered</span>
+                <span><i class="dot skipped"></i>Skipped</span>
+              </div>
+              <button class="btn primary block" id="finishBtn">
+                <span data-icon="flag" data-size="16"></span> Finish quiz
+              </button>
+              <button class="btn ghost block" id="quitBtn">
+                <span data-icon="x" data-size="16"></span> Quit
+              </button>
+            </aside>
+          </div>
+        </section>
+
+        <!-- Result -->
+        <section id="result" class="view hidden">
+          <div class="card result-card">
+            <p class="muted" id="resultExam"></p>
+            <div class="score" id="scoreText"></div>
+            <p class="score-msg" id="scoreMsg"></p>
+
+            <div class="stats">
+              <div class="stat good"><strong id="statCorrect">0</strong><span>Correct</span></div>
+              <div class="stat bad"><strong id="statWrong">0</strong><span>Incorrect</span></div>
+              <div class="stat"><strong id="statSkipped">0</strong><span>Unanswered</span></div>
+            </div>
+
+            <div class="result-actions">
+              <button class="btn ghost" id="reviewBtn">
+                <span data-icon="list" data-size="16"></span> Review mistakes
+              </button>
+              <button class="btn primary" id="retryBtn">
+                <span data-icon="rotate-ccw" data-size="16"></span> Retake
+              </button>
+              <button class="btn ghost" id="homeBtn">
+                <span data-icon="home" data-size="16"></span> All exams
+              </button>
+            </div>
+          </div>
+          <div class="review hidden" id="reviewList"></div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
