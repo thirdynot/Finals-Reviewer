@@ -56,9 +56,9 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: "Inter", "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 15px;
-  line-height: 1.55;
+  font-family: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14.5px;
+  line-height: 1.6;
   color: var(--text);
   background-color: var(--bg);
   background-image: radial-gradient(900px 520px at 18% -8%, var(--glow), transparent 62%);
@@ -115,7 +115,7 @@ svg { display: block; flex: none; }
   padding: 4px 12px;
   font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
 }
 
 .subject-nav { display: grid; gap: 4px; }
@@ -357,11 +357,14 @@ svg { display: block; flex: none; }
   margin-right: auto;
 }
 
-.page-head { margin-bottom: 36px; }
+.page-head { margin-bottom: 36px; text-align: center; }
 .page-head h1 {
-  font-size: clamp(1.7rem, 3vw, 2.2rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  margin-left: auto;
+  margin-right: auto;
+  text-wrap: balance;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  font-weight: 600;
+  letter-spacing: -0.012em;
   line-height: 1.2;
   max-width: 24ch;
 }
@@ -389,7 +392,7 @@ svg { display: block; flex: none; }
   background: color-mix(in srgb, var(--card) 95%, var(--accent));
   transform: translateY(-2px);
 }
-.exam-card strong { font-size: 1.2rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.exam-card strong { font-size: 1.2rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.005em; }
 .exam-count { color: var(--muted); font-size: .9rem; }
 .exam-best { margin-top: 22px; color: var(--muted); font-size: .8rem; }
 .exam-bar {
@@ -435,10 +438,10 @@ svg { display: block; flex: none; }
 #barFill { height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .3s ease; }
 
 .question {
-  font-size: 1.15rem;
-  font-weight: 600;
+  font-size: 1.1rem;
+  font-weight: 500;
   line-height: 1.5;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   white-space: pre-line;
 }
 
@@ -569,11 +572,11 @@ svg { display: block; flex: none; }
 .score {
   font-size: clamp(2.6rem, 8vw, 3.6rem);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.012em;
   color: var(--accent);
   line-height: 1.1;
 }
-.score-msg { color: var(--muted); }
+.score-msg { color: var(--muted); font-size: 1rem; font-weight: 300; }
 
 .stats {
   display: grid;
@@ -607,7 +610,7 @@ svg { display: block; flex: none; }
   display: grid;
   gap: 10px;
 }
-.review-item .rq { font-weight: 600; white-space: pre-line; line-height: 1.5; }
+.review-item .rq { font-weight: 500; white-space: pre-line; line-height: 1.5; }
 .rline { display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; line-height: 1.5; }
 .rline svg { margin-top: 2px; }
 .rline.you { color: var(--bad); }
@@ -652,7 +655,7 @@ svg { display: block; flex: none; }
 }
 
 @media (max-width: 560px) {
-  body { font-size: 14.5px; }
+  body { font-size: 14px; }
   .quiz-main { padding: 18px; }
   .question { font-size: 1.05rem; }
   .choice { grid-template-columns: 28px 1fr 18px; gap: 12px; padding: 11px 12px; }
@@ -680,12 +683,12 @@ svg { display: block; flex: none; }
 }
 .welcome-head { margin-bottom: 32px; }
 .welcome-head h1 {
-  font-size: clamp(2rem, 4vw, 2.6rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.012em;
   line-height: 1.2;
 }
-.welcome-head p { margin-top: 10px; font-size: 1rem; }
+.welcome-head p { margin-top: 10px; font-size: 1.05rem; font-weight: 300; }
 .subject-list {
   display: grid;
   gap: 12px;
@@ -704,4 +707,163 @@ svg { display: block; flex: none; }
 }
 @media (max-width: 600px) {
   .last-quiz { flex-direction: column; align-items: stretch; text-align: center; }
+}
+
+/* ============================================================
+   Depth carousel (exam picker)
+   ============================================================ */
+.carousel-host {
+  position: relative;
+  height: 340px;
+  margin-bottom: 8px;
+  --dc-tint: #05060a;
+}
+[data-theme="light"] .carousel-host { --dc-tint: #b4bad6; }
+
+.depth-carousel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: var(--dc-perspective, 1400px);
+  perspective-origin: 50% 50%;
+  touch-action: pan-y;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.depth-carousel:active { cursor: grabbing; }
+.depth-carousel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+
+.depth-carousel__stage {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.depth-carousel__card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center center;
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 28px;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  will-change: transform, opacity, filter;
+  cursor: pointer;
+}
+.depth-carousel__card.is-featured { border-color: var(--accent); }
+.depth-carousel__card strong { font-size: 1.2rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.005em; }
+.depth-carousel__card .exam-best { margin-top: 18px; }
+.depth-carousel__card .exam-eyebrow {
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.depth-carousel__tint {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--dc-tint);
+  mix-blend-mode: multiply;
+}
+
+.depth-carousel__arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3000;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--text);
+  transition: background-color .2s ease, border-color .2s ease, transform .2s ease;
+}
+.depth-carousel__arrow:hover { background: var(--surface); border-color: var(--accent); }
+.depth-carousel__arrow:active { transform: translateY(-50%) scale(.94); }
+.depth-carousel__arrow--prev { left: 8px; }
+.depth-carousel__arrow--next { right: 8px; }
+
+.depth-carousel__dots {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.depth-carousel__dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--border-strong);
+  transition: width .25s ease, background-color .25s ease;
+}
+.depth-carousel__dot.is-active { width: 20px; background: var(--accent); }
+
+.exam-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.exam-start .btn { max-width: 100%; padding: 12px 22px; }
+#examStartLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .carousel-host { height: 300px; }
+  .depth-carousel__card { padding: 22px; }
+  .depth-carousel__arrow { width: 38px; height: 38px; }
+  .depth-carousel__arrow--prev { left: 0; }
+  .depth-carousel__arrow--next { right: 0; }
+  .exam-start .btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .depth-carousel__card { will-change: auto; }
+  .depth-carousel__arrow, .depth-carousel__dot { transition: none; }
 }
