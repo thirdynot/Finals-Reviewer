@@ -14,7 +14,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -83,7 +83,13 @@
           <div class="page-head">
             <h1 id="subjectTitle"></h1>
           </div>
-          <div class="exam-grid" id="examList"></div>
+          <div class="carousel-host" id="examList"></div>
+          <div class="exam-start">
+            <button class="btn primary" id="examStartBtn">
+              <span id="examStartLabel">Start quiz</span>
+              <span data-icon="chevron-right" data-size="16"></span>
+            </button>
+          </div>
         </section>
 
         <!-- Quiz -->
@@ -169,6 +175,7 @@
     </div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
