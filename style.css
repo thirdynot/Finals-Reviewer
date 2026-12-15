@@ -186,8 +186,16 @@ svg { display: block; flex: none; }
 .icon-btn {
   width: 40px;
   height: 40px;
-  display: grid;
-  place-items: center;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: 0;
+  line-height: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -200,6 +208,8 @@ svg { display: block; flex: none; }
   border-color: var(--border-strong);
   color: var(--text);
 }
+.icon-btn > [data-icon] { width: 20px; height: 20px; flex: none; }
+.icon-btn svg { margin: 0; }
 .ico-menu { display: none; }
 
 .settings-wrap { position: relative; }
