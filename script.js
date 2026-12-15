@@ -1136,17 +1136,375 @@ function totalItems(exams) {
   return Object.values(exams).reduce((n, e) => n + e.items.length, 0);
 }
 
+/* ============================================================
+   DepthCarousel
+   Vanilla JS port of the React Bits <DepthCarousel /> (needs GSAP,
+   falls back to a small rAF tween if GSAP fails to load).
+   ============================================================ */
+
+const dcClamp = (v, min, max) => Math.min(Math.max(v, min), max);
+
+class DepthCarousel {
+  constructor(root, items, options) {
+    this.root = root;
+    this.items = items;
+    this.n = items.length;
+    this.cfg = Object.assign({
+      cardWidth: 300, cardHeight: 230, radius: 18,
+      depth: 200, spread: 80, tilt: 20, tiltDirection: "right",
+      perspective: 1400, visibleCards: 3, falloff: 0.16, blur: 4,
+      duration: 700, ease: "power3.out", loop: true,
+      showControls: true, showIndicators: true,
+      label: "Carousel", renderCard: null, onChange: null, onSelect: null
+    }, options || {});
+
+    this.pos = 0;          /* animated position (float) */
+    this.focus = 0;        /* focused card (int) */
+    this.scale = 1;
+    this.tween = null;
+    this.raf = 0;
+    this.drag = null;
+    this.lastDragEnd = 0;
+    this.wheelTimer = 0;
+    this.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.cards = [];
+    this.tints = [];
+    this.dots = [];
+
+    this.build();
+    this.bind();
+    this.layout(0);
+    this.updateActive();
+    if (this.cfg.onChange && this.n) this.cfg.onChange(0, this.items[0]);
+  }
+
+  build() {
+    const cfg = this.cfg, root = this.root;
+    root.innerHTML = "";
+    root.classList.add("depth-carousel");
+    root.style.setProperty("--dc-perspective", cfg.perspective + "px");
+    root.tabIndex = 0;
+    root.setAttribute("role", "group");
+    root.setAttribute("aria-roledescription", "carousel");
+    root.setAttribute("aria-label", cfg.label);
+
+    const stage = document.createElement("div");
+    stage.className = "depth-carousel__stage";
+    this.items.forEach((item, i) => {
+      const card = document.createElement("div");
+      card.className = "depth-carousel__card" + (item.featured ? " is-featured" : "");
+      card.style.width = cfg.cardWidth + "px";
+      card.style.height = cfg.cardHeight + "px";
+      card.style.borderRadius = cfg.radius + "px";
+      card.setAttribute("aria-roledescription", "slide");
+      card.setAttribute("aria-label", (i + 1) + " of " + this.n);
+      if (cfg.renderCard) cfg.renderCard(card, item, i);
+      const tint = document.createElement("span");
+      tint.className = "depth-carousel__tint";
+      card.appendChild(tint);
+      card.addEventListener("click", () => this.onCardClick(i));
+      stage.appendChild(card);
+      this.cards.push(card);
+      this.tints.push(tint);
+    });
+    root.appendChild(stage);
+
+    if (cfg.showControls && this.n > 1) {
+      const mk = (dir) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "depth-carousel__arrow depth-carousel__arrow--" + (dir < 0 ? "prev" : "next");
+        b.setAttribute("aria-label", dir < 0 ? "Previous exam" : "Next exam");
+        b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="' +
+          (dir < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7") +
+          '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        b.addEventListener("click", () => this.step(dir));
+        return b;
+      };
+      root.appendChild(mk(-1));
+      root.appendChild(mk(1));
+    }
+
+    if (cfg.showIndicators && this.n > 1) {
+      const wrap = document.createElement("div");
+      wrap.className = "depth-carousel__dots";
+      wrap.setAttribute("role", "tablist");
+      wrap.setAttribute("aria-label", "Exams");
+      this.items.forEach((item, i) => {
+        const d = document.createElement("button");
+        d.type = "button";
+        d.className = "depth-carousel__dot";
+        d.setAttribute("role", "tab");
+        d.setAttribute("aria-label", "Go to " + (item.title || "slide " + (i + 1)));
+        d.addEventListener("click", () => this.setFocus(i, true));
+        wrap.appendChild(d);
+        this.dots.push(d);
+      });
+      root.appendChild(wrap);
+    }
+  }
+
+  bind() {
+    const root = this.root;
+    this.onDown = (e) => this.pointerDown(e);
+    this.onMove = (e) => this.pointerMove(e);
+    this.onUp = () => this.pointerEnd();
+    this.onKey = (e) => this.keyDown(e);
+    this.onWheel = (e) => this.wheel(e);
+
+    root.addEventListener("pointerdown", this.onDown);
+    root.addEventListener("pointermove", this.onMove);
+    root.addEventListener("pointerup", this.onUp);
+    root.addEventListener("pointercancel", this.onUp);
+    root.addEventListener("keydown", this.onKey);
+    root.addEventListener("wheel", this.onWheel, { passive: false });
+
+    this.ro = new ResizeObserver((entries) => {
+      const w = entries[0].contentRect.width;
+      if (!w) return;
+      const needed = this.cfg.cardWidth + Math.abs(this.cfg.spread) * 2 + 120;
+      this.scale = dcClamp(w / needed, 0.4, 1);
+      this.layout(this.pos);
+    });
+    this.ro.observe(root);
+  }
+
+  layout(pos) {
+    const cfg = this.cfg, n = this.n;
+    if (!n) return;
+    const dir = cfg.tiltDirection === "left" ? -1 : 1;
+
+    for (let i = 0; i < n; i++) {
+      const el = this.cards[i];
+      let d = i - pos;
+      if (cfg.loop && n > 1) {
+        d = ((d % n) + n) % n;
+        if (d > n / 2) d -= n;
+      }
+      const back = Math.max(0, d);
+      const shown = Math.abs(d) <= cfg.visibleCards + 0.5;
+
+      const tz = -cfg.depth * d;
+      const tx = dir * cfg.spread * d;
+      const ry = dir * cfg.tilt * dcClamp(d, 0, 1);
+
+      let opacity = d < 0 ? Math.max(0, 1 + d) : 1;
+      if (!shown) opacity = 0;
+
+      const brightness = Math.max(0.2, 1 - back * cfg.falloff);
+      const blurPx = cfg.blur > 0 ? Math.min(cfg.blur, (back / Math.max(1, cfg.visibleCards)) * cfg.blur) : 0;
+
+      el.style.transform = "translate(-50%, -50%) scale(" + this.scale + ") translateX(" + tx.toFixed(2) +
+        "px) translateZ(" + tz.toFixed(2) + "px) rotateY(" + ry.toFixed(3) + "deg)";
+      el.style.opacity = opacity.toFixed(3);
+      el.style.filter = "brightness(" + brightness.toFixed(3) + ") blur(" + blurPx.toFixed(2) + "px)";
+      el.style.zIndex = String(Math.round(2000 - d * 20));
+      el.style.pointerEvents = shown && opacity > 0.05 ? "auto" : "none";
+      this.tints[i].style.opacity = dcClamp(back * cfg.falloff * 1.25, 0, 0.86).toFixed(3);
+    }
+  }
+
+  killTween() {
+    if (this.tween) { this.tween.kill(); this.tween = null; }
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+  }
+
+  tweenTo(target, animate) {
+    this.killTween();
+    const cfg = this.cfg, n = this.n;
+    const dur = animate && !this.reduced ? cfg.duration : 0;
+    const from = this.pos;
+    const done = () => {
+      if (cfg.loop && n > 0) this.pos = ((this.pos % n) + n) % n;
+      this.layout(this.pos);
+    };
+
+    if (window.gsap) {
+      const proxy = { p: from };
+      this.tween = window.gsap.to(proxy, {
+        p: target, duration: dur / 1000, ease: cfg.ease,
+        onUpdate: () => { this.pos = proxy.p; this.layout(proxy.p); },
+        onComplete: done
+      });
+    } else {
+      const t0 = performance.now();
+      const tick = (now) => {
+        const k = dur ? Math.min(1, (now - t0) / dur) : 1;
+        this.pos = from + (target - from) * (1 - Math.pow(1 - k, 3));
+        this.layout(this.pos);
+        if (k < 1) this.raf = requestAnimationFrame(tick);
+        else { this.raf = 0; done(); }
+      };
+      this.raf = requestAnimationFrame(tick);
+    }
+  }
+
+  setFocus(raw, animate) {
+    const cfg = this.cfg, n = this.n;
+    if (!n) return;
+    const idx = cfg.loop ? ((raw % n) + n) % n : dcClamp(raw, 0, n - 1);
+    let delta = idx - this.pos;
+    if (cfg.loop && n > 1) {
+      delta = ((delta % n) + n) % n;
+      if (delta > n / 2) delta -= n;
+    }
+    this.tweenTo(this.pos + delta, animate !== false);
+    if (idx !== this.focus) {
+      this.focus = idx;
+      this.updateActive();
+      if (cfg.onChange) cfg.onChange(idx, this.items[idx]);
+    }
+  }
+
+  step(dir) { this.setFocus(this.focus + dir, true); }
+
+  updateActive() {
+    this.cards.forEach((c, i) => c.setAttribute("aria-hidden", String(i !== this.focus)));
+    this.dots.forEach((d, i) => {
+      d.classList.toggle("is-active", i === this.focus);
+      d.setAttribute("aria-selected", String(i === this.focus));
+    });
+  }
+
+  onCardClick(i) {
+    if (performance.now() - this.lastDragEnd < 250) return;
+    if (i === this.focus) { if (this.cfg.onSelect) this.cfg.onSelect(i, this.items[i]); }
+    else this.setFocus(i, true);
+  }
+
+  stepPx() { return Math.max(this.cfg.cardWidth * 0.55 * this.scale, 40); }
+
+  pointerDown(e) {
+    if (this.n < 2) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.target.closest("button")) return;
+    this.drag = {
+      x: e.clientX, startPos: this.pos, lastX: e.clientX,
+      lastT: performance.now(), v: 0, moved: false, id: e.pointerId
+    };
+  }
+
+  pointerMove(e) {
+    const drag = this.drag;
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 4) {
+      drag.moved = true;
+      this.killTween();
+      drag.startPos = this.pos;
+      drag.x = e.clientX;
+      try { this.root.setPointerCapture(drag.id); } catch (err) {}
+      return;
+    }
+    if (!drag.moved) return;
+    const now = performance.now();
+    const dt = Math.max(now - drag.lastT, 1);
+    drag.v = (e.clientX - drag.lastX) / dt;
+    drag.lastX = e.clientX;
+    drag.lastT = now;
+    this.pos = drag.startPos - (e.clientX - drag.x) / this.stepPx();
+    this.layout(this.pos);
+  }
+
+  pointerEnd() {
+    const drag = this.drag;
+    if (!drag) return;
+    this.drag = null;
+    if (!drag.moved) return;
+    this.lastDragEnd = performance.now();
+    const projected = this.pos - (drag.v * 180) / this.stepPx();
+    this.setFocus(Math.round(projected), true);
+  }
+
+  keyDown(e) {
+    if (e.target !== this.root) return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); this.step(-1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); this.step(1); }
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (this.cfg.onSelect) this.cfg.onSelect(this.focus, this.items[this.focus]);
+    }
+  }
+
+  /* Only horizontal scrolling (trackpad / shift+wheel) turns the carousel,
+     so vertical page scrolling is never hijacked. */
+  wheel(e) {
+    if (this.n < 2) return;
+    const raw = e.shiftKey && Math.abs(e.deltaX) < Math.abs(e.deltaY) ? e.deltaY : e.deltaX;
+    if (Math.abs(raw) <= Math.abs(e.deltaY) && !e.shiftKey) return;
+    e.preventDefault();
+    this.killTween();
+    const delta = e.deltaMode === 1 ? raw * 24 : raw;
+    this.pos += dcClamp(delta / (this.cfg.cardWidth * 0.9), -0.6, 0.6);
+    this.layout(this.pos);
+    clearTimeout(this.wheelTimer);
+    this.wheelTimer = setTimeout(() => this.setFocus(Math.round(this.pos), true), 130);
+  }
+
+  destroy() {
+    this.killTween();
+    clearTimeout(this.wheelTimer);
+    this.ro.disconnect();
+    const r = this.root;
+    r.removeEventListener("pointerdown", this.onDown);
+    r.removeEventListener("pointermove", this.onMove);
+    r.removeEventListener("pointerup", this.onUp);
+    r.removeEventListener("pointercancel", this.onUp);
+    r.removeEventListener("keydown", this.onKey);
+    r.removeEventListener("wheel", this.onWheel);
+    r.innerHTML = "";
+    r.classList.remove("depth-carousel");
+    r.removeAttribute("tabindex");
+  }
+}
+
+let examCarousel = null;
+
+function examSlide(card, item) {
+  if (item.featured) {
+    const eyebrow = document.createElement("span");
+    eyebrow.className = "exam-eyebrow";
+    eyebrow.textContent = "Everything";
+    card.appendChild(eyebrow);
+  }
+  const t = document.createElement("strong");
+  t.textContent = item.title;
+  const c = document.createElement("span");
+  c.className = "exam-count";
+  c.textContent = item.count + " questions";
+  const b = document.createElement("span");
+  b.className = "exam-best";
+  b.textContent = item.best ? "Best score: " + item.best.score + "/" + item.best.total : "Not attempted";
+  const bar = document.createElement("span");
+  bar.className = "exam-bar";
+  bar.setAttribute("aria-hidden", "true");
+  const fill = document.createElement("i");
+  fill.style.width = item.best ? Math.round((item.best.score / item.best.total) * 100) + "%" : "0%";
+  bar.appendChild(fill);
+  card.append(t, c, b, bar);
+}
+
 function renderHome() {
   $("subjectTitle").textContent = subject.name;
 
-  const list = $("examList");
-  list.innerHTML = "";
+  if (examCarousel) { examCarousel.destroy(); examCarousel = null; }
 
-  Object.keys(subject.exams).forEach((key) => {
+  const entries = Object.keys(subject.exams).map((key) => {
     const ex = subject.exams[key];
-    list.appendChild(examCard(ex.title, ex.items.length, getBest(subject.id, key), () => startQuiz(key)));
+    return { key: key, title: ex.title, count: ex.items.length, best: getBest(subject.id, key) };
   });
-  list.appendChild(examCard("All exams combined", totalItems(subject.exams), getBest(subject.id, "all"), () => startQuiz("all")));
+  entries.push({
+    key: "all", title: "All exams combined", featured: true,
+    count: totalItems(subject.exams), best: getBest(subject.id, "all")
+  });
+
+  examCarousel = new DepthCarousel($("examList"), entries, {
+    label: subject.name + " exams",
+    renderCard: examSlide,
+    onChange: (i, item) => { $("examStartLabel").textContent = "Start " + item.title; },
+    onSelect: (i, item) => startQuiz(item.key)
+  });
+  $("examStartBtn").onclick = () => startQuiz(entries[examCarousel.focus].key);
 }
 
 /* ---------- Best scores (saved in the browser) ---------- */
